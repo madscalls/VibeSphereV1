@@ -14,14 +14,23 @@ import "./SphereContent.css";
 export default function SphereContent() {
   const sphereRef = useRef(null);
   const previousPaletteIndex = useRef(-1);
-  const [hoverTarget, setHoverTarget] = useState(null);
-  const [circuitActive, setCircuitActive] = useState(false);
-  const [selection, setSelection] = useState(null);
 
+const [hoverTarget, setHoverTarget] = useState(null);
+const [selection, setSelection] = useState(null);
+
+const circuitActive = Boolean(hoverTarget) && !selection;
   const positions = useMemo(
     () => generateSpherePositions(100, 3),
     []
   );
+
+const handleTileHoverEnd = useCallback((index) => {
+  setHoverTarget((current) => {
+    return current?.index === index
+      ? null
+      : current;
+  });
+}, []);
 
   const handleTileHover = useCallback((index, position) => {
     const choices = CIRCUIT_CONFIG.palette
@@ -40,22 +49,15 @@ export default function SphereContent() {
     setCircuitActive(true);
   }, []);
 
-  const handleTileHoverEnd = useCallback((index) => {
-    setHoverTarget((current) => {
-      if (!current || current.index !== index) return current;
-      setCircuitActive(false);
-      return current;
-    });
-  }, []);
+const handleTileSelect = useCallback(({ index, originRect }) => {
+  setHoverTarget(null);
 
-  const handleTileSelect = useCallback(({ index, originRect }) => {
-    setCircuitActive(false);
-    setSelection({
-      index,
-      originRect,
-      video: mockVideos[index],
-    });
-  }, []);
+  setSelection({
+    index,
+    originRect,
+    video: mockVideos[index],
+  });
+}, []);
 
   const handleSelectionClosed = useCallback(() => {
     setSelection(null);
