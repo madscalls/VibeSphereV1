@@ -12,9 +12,14 @@ const RECOVERY_DURATION = 3;
 const X_AXIS = new THREE.Vector3(1, 0, 0);
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 
-export default function SpherePhysics({ sphereRef, paused = false }) {
+export default function SpherePhysics({
+  sphereRef,
+  paused = false,
+  hovering = false,
+}) {
   const { gl } = useThree();
   const pausedRef = useRef(false);
+  const rotationMultiplier = useRef({ value: 1 });
 
   const isDragging = useRef(false);
 
@@ -41,12 +46,12 @@ export default function SpherePhysics({ sphereRef, paused = false }) {
 
     sphere.rotateOnWorldAxis(
       Y_AXIS,
-      velocity.current.y * dt
+      velocity.current.y * dt * rotationMultiplier.current.value
     );
 
     sphere.rotateOnWorldAxis(
       X_AXIS,
-      velocity.current.x * dt
+      velocity.current.x * dt * rotationMultiplier.current.value
     );
   });
 
@@ -79,6 +84,18 @@ export default function SpherePhysics({ sphereRef, paused = false }) {
 
     return () => gsap.killTweensOf(velocityTarget);
   }, [paused]);
+
+  useEffect(() => {
+    const target = rotationMultiplier.current;
+    const tween = gsap.to(target, {
+      value: hovering ? 0.6 : 1,
+      duration: hovering ? 0.3 : 0.55,
+      ease: "power2.out",
+      overwrite: true,
+    });
+
+    return () => tween.kill();
+  }, [hovering]);
 
   useEffect(() => {
     const canvas = gl.domElement;

@@ -1,12 +1,19 @@
+import { lazy, Suspense } from 'react'
+
 import Footer from './Footer/Footer.jsx'
 import Nav from './Nav/Nav.jsx'
-import SphereContent from './SphereContent/SphereContent.jsx'
+
+const SphereContent = lazy(
+  () => import('./SphereContent/SphereContent.jsx'),
+)
 
 function App() {
   return (
     <main aria-label="VibeSphere">
       <Nav />
-      <SphereContent />
+      <Suspense fallback={<div className="sphere-loading" aria-hidden="true" />}>
+        <SphereContent />
+      </Suspense>
       <Footer />
     </main>
   )

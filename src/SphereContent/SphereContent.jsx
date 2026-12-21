@@ -4,14 +4,16 @@ import { Canvas } from "@react-three/fiber";
 import SphereTile from "./SphereTile.jsx";
 import CircuitEffect from "./CircuitEffect.jsx";
 import SpherePhysics from "../SpherePhysics/SpherePhysics.js";
-import { generateSpherePositions } from "../SpherePhysics/SphereLayout.js";
+import { generateSpherePositions } from "../SpherePhysics/sphereLayout.js";
 import VideoOverlay from "../Youtube/VideoOverlay.jsx";
 import { mockVideos } from "../data/mockVideos.js";
+import { CIRCUIT_CONFIG } from "./circuitConfig.js";
 
 import "./SphereContent.css";
 
 export default function SphereContent() {
   const sphereRef = useRef(null);
+  const previousPaletteIndex = useRef(-1);
   const [hoverTarget, setHoverTarget] = useState(null);
   const [circuitActive, setCircuitActive] = useState(false);
   const [selection, setSelection] = useState(null);
@@ -22,7 +24,19 @@ export default function SphereContent() {
   );
 
   const handleTileHover = useCallback((index, position) => {
-    setHoverTarget({ index, position });
+    const choices = CIRCUIT_CONFIG.palette
+      .map((_, colorIndex) => colorIndex)
+      .filter((colorIndex) => colorIndex !== previousPaletteIndex.current);
+    const colorIndex =
+      choices[Math.floor(Math.random() * choices.length)] ?? 0;
+
+    previousPaletteIndex.current = colorIndex;
+    setHoverTarget({
+      index,
+      position,
+      color: CIRCUIT_CONFIG.palette[colorIndex],
+      colorIndex,
+    });
     setCircuitActive(true);
   }, []);
 
@@ -68,6 +82,11 @@ export default function SphereContent() {
               onSelect={handleTileSelect}
               hidden={selection?.index === index}
               interactionDisabled={Boolean(selection)}
+              hoverColor={
+                hoverTarget?.index === index
+                  ? hoverTarget.color
+                  : null
+              }
             />
           ))}
           <CircuitEffect
@@ -79,6 +98,7 @@ export default function SphereContent() {
         <SpherePhysics
           sphereRef={sphereRef}
           paused={Boolean(selection)}
+          hovering={circuitActive}
         />
 
       </Canvas>

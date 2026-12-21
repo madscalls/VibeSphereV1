@@ -82,6 +82,11 @@ main {
   flex-direction: column;
 }
 
+.sphere-loading {
+  flex: 1;
+  min-height: 50svh;
+}
+
 /* Typography */
 
 h1,

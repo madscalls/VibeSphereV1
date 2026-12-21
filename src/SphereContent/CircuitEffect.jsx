@@ -1,10 +1,14 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
+
 import { useFrame } from "@react-three/fiber";
-
-import { CIRCUIT_CONFIG } from "./circuitConfig";
-
 import gsap from "gsap";
 import * as THREE from "three";
+import { CIRCUIT_CONFIG } from "./circuitConfig.js";
 
 const {
   branches,
@@ -19,298 +23,615 @@ const {
   palette,
 } = CIRCUIT_CONFIG;
 
-const PATH_POINTS = [
-  [
-    [-0.38, -0.26, -0.025],
-    [-0.14, -0.26, -0.025],
-    [-0.14, -0.14, -0.025],
-    [0.36, -0.14, -0.025],
-  ],
-  [
-    [-0.34, 0.2, -0.025],
-    [-0.2, 0.2, -0.025],
-    [-0.2, 0.08, -0.025],
-    [0.12, 0.08, -0.025],
-    [0.12, 0.3, -0.025],
-    [0.36, 0.3, -0.025],
-  ],
-  [
-    [-0.34, 0.02, -0.025],
-    [-0.02, 0.02, -0.025],
-    [-0.02, -0.06, -0.025],
-    [0.28, -0.06, -0.025],
-    [0.28, 0.18, -0.025],
-  ],
+// Geometry settings
+const TILE_EDGE = 0.21;
+const CIRCUIT_DEPTH = 0.015;
+
+const MIN_SEGMENT = 0.03;
+const MAX_SEGMENT = 0.075;
+const CIRCUIT_EXTENT = 0.5;
+
+const ORIGIN = new THREE.Vector3(0, 0, 0);
+
+const DIRECTIONS = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1],
 ];
 
-const PATH_CURVES = PATH_POINTS.map((points) => {
-  const curve = new THREE.CurvePath();
-  const vectors = points.map(
-    ([x, y, z]) => new THREE.Vector3(x, y, z)
-  );
+const random = (min, max) =>
+  min + Math.random() * (max - min);
 
-  for (let index = 1; index < vectors.length; index += 1) {
-    curve.add(new THREE.LineCurve3(vectors[index - 1], vectors[index]));
+function generatePath(index, delay = 0) {
+  let direction = [...DIRECTIONS[index % DIRECTIONS.length]];
+  const [initialX, initialY] = direction;
+  const offset = random(-0.18, 0.18);
+
+  let x = initialX * TILE_EDGE - initialY * offset;
+  let y = initialY * TILE_EDGE + initialX * offset;
+
+  const points = [
+    new THREE.Vector3(x, y, CIRCUIT_DEPTH),
+  ];
+
+  const lengths = [0];
+  let totalLength = 0;
+
+  for (let i = 0; i < segments; i++) {
+    const distance = random(
+      MIN_SEGMENT,
+      MAX_SEGMENT
+    );
+
+    if (i > 0 && Math.random() < 0.58) {
+      const turn = Math.random() < 0.5 ? 1 : -1;
+      direction = [
+        -direction[1] * turn,
+        direction[0] * turn,
+      ];
+    }
+
+    let nextX = x + direction[0] * distance;
+    let nextY = y + direction[1] * distance;
+
+    if (
+      Math.abs(nextX) > CIRCUIT_EXTENT ||
+      Math.abs(nextY) > CIRCUIT_EXTENT
+    ) {
+      direction = [-direction[0], -direction[1]];
+      nextX = x + direction[0] * distance;
+      nextY = y + direction[1] * distance;
+    }
+
+    const next = new THREE.Vector3(
+      nextX,
+      nextY,
+      CIRCUIT_DEPTH
+    );
+
+    totalLength += next.distanceTo(
+      points[points.length - 1]
+    );
+
+    points.push(next);
+    lengths.push(totalLength);
+    x = nextX;
+    y = nextY;
   }
 
-  return curve;
-});
-
-const PATH_GEOMETRIES = PATH_POINTS.map((points) => {
-  const geometry = new THREE.BufferGeometry();
-  geometry.setFromPoints(
-    points.map(([x, y, z]) => new THREE.Vector3(x, y, z))
-  );
-  return geometry;
-});
-
-const NODE_POSITIONS = [
-  [-0.38, -0.26, -0.02],
-  [-0.14, -0.14, -0.02],
-  [0.36, -0.14, -0.02],
-  [-0.34, 0.2, -0.02],
-  [0.12, 0.3, -0.02],
-  [0.36, 0.3, -0.02],
-  [-0.02, 0.02, -0.02],
-  [0.28, 0.18, -0.02],
-];
-
-const ORIGIN = new THREE.Vector3();
-const PULSE_GEOMETRY = new THREE.BoxGeometry(
-  Math.max(0.025, trailLength / segments),
-  0.018,
-  0.015
-);
-const NODE_GEOMETRY = new THREE.CircleGeometry(0.018, 12);
-const PULSES_PER_PATH = Math.max(1, Math.ceil(branches / PATH_CURVES.length));
-const PULSE_OFFSETS = Array.from(
-  { length: PULSES_PER_PATH },
-  (_, index) => (index / PULSES_PER_PATH) * trailLength
-);
-const PULSE_SPEEDS = PATH_CURVES.map(
-  (_, index) => speed * (1 + index * 0.18)
-);
-
-function readActiveGlow() {
-  return getComputedStyle(document.documentElement)
-    .getPropertyValue("--active-glow")
-    .trim();
+  return {
+    points,
+    lengths,
+    totalLength,
+    headProgress: 0,
+    tailProgress: 0,
+    delay,
+    speedVariation: random(0.75, 1.3),
+  };
 }
 
-export default function CircuitEffect({ target, active }) {
+function readActiveGlow() {
+  return (
+    getComputedStyle(document.documentElement)
+      .getPropertyValue("--active-glow")
+      .trim() || accentColor
+  );
+}
+
+// Vertex shader
+const vertexShader = `
+  attribute float brightness;
+  attribute float edge;
+
+  varying float vBrightness;
+  varying float vEdge;
+
+  void main() {
+    vBrightness = brightness;
+    vEdge = edge;
+
+    gl_Position =
+      projectionMatrix *
+      modelViewMatrix *
+      vec4(position, 1.0);
+  }
+`;
+
+// Fragment shader: creates a soft electrical glow
+const fragmentShader = `
+  uniform vec3 uColor;
+  uniform float uOpacity;
+  uniform float uGlow;
+
+  varying float vBrightness;
+  varying float vEdge;
+
+  void main() {
+    float distanceFromCenter = abs(vEdge);
+
+    float core =
+      1.0 - smoothstep(0.08, 0.42, distanceFromCenter);
+
+    float halo =
+      exp(-distanceFromCenter * 2.0);
+
+    float intensity =
+      core + halo * uGlow * 0.75;
+
+    float alpha =
+      max(0.035, intensity) *
+      vBrightness *
+      uOpacity *
+      (1.0 - smoothstep(
+        0.9,
+        1.05,
+        distanceFromCenter
+      ));
+
+    gl_FragColor = vec4(
+      mix(uColor, vec3(1.0), core * 0.42),
+      clamp(alpha, 0.0, 1.0)
+    );
+
+    #include <colorspace_fragment>
+  }
+`;
+
+export default function CircuitEffect({
+  target,
+  active,
+}) {
   const groupRef = useRef(null);
-  const lineMaterials = useRef([]);
-  const nodeMaterials = useRef([]);
-  const pulseMaterials = useRef([]);
-  const pulseRefs = useRef([]);
-  const nodeRefs = useRef([]);
-  const animation = useRef(null);
-  const colorAnimation = useRef(null);
-  const elapsed = useRef(0);
-  const pulseWorld = useMemo(() => new THREE.Vector3(), []);
-  const lookTarget = useMemo(() => new THREE.Object3D(), []);
-  const reducedMotion = useMemo(
-    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  const geometryRef = useRef(null);
+
+  const paths = useRef([]);
+
+  const fadeTween = useRef(null);
+  const colorTimeline = useRef(null);
+
+  const lookTarget = useMemo(
+    () => new THREE.Object3D(),
     []
   );
 
+  const reducedMotion = useMemo(
+    () =>
+      window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches,
+    []
+  );
+
+  // Preallocate geometry buffers
+  const buffers = useMemo(() => {
+    const maxVertices =
+      branches * segments * 6;
+
+    return {
+      positions: new Float32Array(
+        maxVertices * 3
+      ),
+
+      brightness: new Float32Array(
+        maxVertices
+      ),
+
+      edges: new Float32Array(
+        maxVertices
+      ),
+    };
+  }, []);
+
+  const uniforms = useMemo(
+    () => ({
+      uColor: {
+        value: new THREE.Color(accentColor),
+      },
+
+      uOpacity: {
+        value: 0,
+      },
+
+      uGlow: {
+        value: glowIntensity / 20,
+      },
+    }),
+    []
+  );
+
+  // Position circuitry behind the hovered tile
   useLayoutEffect(() => {
     if (!target || !groupRef.current) return;
 
-    groupRef.current.position.fromArray(target.position);
-    lookTarget.position.fromArray(target.position);
+    groupRef.current.position.fromArray(
+      target.position
+    );
+
+    lookTarget.position.fromArray(
+      target.position
+    );
+
     lookTarget.lookAt(ORIGIN);
     lookTarget.rotateY(Math.PI);
-    groupRef.current.quaternion.copy(lookTarget.quaternion);
-  }, [lookTarget, target]);
 
-  useEffect(() => {
-    const materials = [
-      ...lineMaterials.current,
-      ...nodeMaterials.current,
-      ...pulseMaterials.current,
-    ].filter(Boolean);
+    groupRef.current.quaternion.copy(
+      lookTarget.quaternion
+    );
+  }, [target, lookTarget]);
 
-    if (!materials.length) return;
+  // Initialize randomized paths
+  useLayoutEffect(() => {
+    if (!active) return;
 
-    if (active) {
-      const glow = readActiveGlow() || accentColor;
+    paths.current = Array.from({ length: branches }, (_, index) => {
+      const path = generatePath(
+        index,
+        reducedMotion ? 0 : random(0, 0.45)
+      );
 
-      if (glow) {
-        for (const material of materials) {
-          material.color.set(glow);
-        }
+      if (reducedMotion) {
+        path.headProgress = 0.72;
+      } else {
+        path.headProgress = random(0.12, 0.42);
       }
-    }
 
-    animation.current?.kill();
-    animation.current = gsap.to(materials, {
-      opacity: active ? Math.min((glowIntensity / 20) * 0.9, 1) : 0,
-      duration: reducedMotion ? 0 : active ? 0.22 : 0.32,
-      stagger: active ? 0.025 : 0,
-      ease: "power2.out",
-      overwrite: true,
-      onStart: () => {
-        if (groupRef.current) groupRef.current.visible = true;
-      },
-      onComplete: () => {
-        if (!active && groupRef.current) groupRef.current.visible = false;
-      },
+      path.tailProgress = Math.max(
+        0,
+        path.headProgress - trailLength
+      );
+
+      return path;
     });
 
-    colorAnimation.current?.kill();
+    return () => {
+      paths.current = [];
+    };
+  }, [active, target, reducedMotion]);
 
-    if (active && cycleColors && palette.length > 1) {
-      const colorState = { value: `#${materials[0].color.getHexString()}` };
-      const colorTimeline = gsap.timeline({
-        repeat: -1,
-        onUpdate: () => {
-          for (const material of materials) {
-            material.color.set(colorState.value);
-          }
-        },
-      });
+  // GSAP activation and color animation
+  useEffect(() => {
+    const group = groupRef.current;
 
-      for (const color of palette) {
-        colorTimeline.to(colorState, {
-          value: color,
-          duration: colorTransitionDuration / palette.length,
-          ease: "none",
+    fadeTween.current?.kill();
+    colorTimeline.current?.kill();
+
+    if (active) {
+      if (group) group.visible = true;
+
+      const startIndex =
+        target?.colorIndex ?? palette.indexOf(target?.color);
+      uniforms.uColor.value
+        .set(target?.color || readActiveGlow() || accentColor);
+
+      fadeTween.current = gsap.to(
+        uniforms.uOpacity,
+        {
+          value: 1,
+          duration: reducedMotion ? 0 : 0.3,
+          ease: "power2.out",
+          overwrite: true,
+        }
+      );
+
+      if (
+        cycleColors &&
+        !reducedMotion &&
+        palette.length > 1
+      ) {
+        const timeline = gsap.timeline({
+          repeat: -1,
         });
-      }
 
-      colorTimeline.to(colorState, {
-        value: palette[0],
-        duration: colorTransitionDuration / palette.length,
-        ease: "none",
-      });
-      colorAnimation.current = colorTimeline;
+        for (let offset = 1; offset <= palette.length; offset += 1) {
+          const color =
+            palette[(startIndex + offset) % palette.length];
+          const nextColor =
+            new THREE.Color(color);
+
+          timeline.to(
+            uniforms.uColor.value,
+            {
+              r: nextColor.r,
+              g: nextColor.g,
+              b: nextColor.b,
+
+              duration: colorTransitionDuration,
+
+              ease: "sine.inOut",
+            }
+          );
+        }
+
+        colorTimeline.current = timeline;
+      }
+    } else {
+      fadeTween.current = gsap.to(
+        uniforms.uOpacity,
+        {
+          value: 0,
+          duration: reducedMotion ? 0 : 0.35,
+          ease: "power2.out",
+          overwrite: true,
+
+          onComplete: () => {
+            if (group) group.visible = false;
+          },
+        }
+      );
     }
 
     return () => {
-      animation.current?.kill();
-      colorAnimation.current?.kill();
+      fadeTween.current?.kill();
+      colorTimeline.current?.kill();
     };
-  }, [active, reducedMotion, target]);
+  }, [active, target, uniforms, reducedMotion]);
 
+  // Draw and erase electrical snakes
   useFrame((_, delta) => {
-    if (!active || reducedMotion) return;
+    if (!active || !geometryRef.current) {
+      return;
+    }
 
     const dt = Math.min(delta, 0.05);
-    elapsed.current += dt;
 
-    for (let pathIndex = 0; pathIndex < PATH_CURVES.length; pathIndex += 1) {
-      const curve = PATH_CURVES[pathIndex];
+    const geometry = geometryRef.current;
+    const positions =
+      geometry.attributes.position.array;
+    const brightness =
+      geometry.attributes.brightness.array;
+    const edges =
+      geometry.attributes.edge.array;
 
-      for (let pulseIndex = 0; pulseIndex < PULSE_OFFSETS.length; pulseIndex += 1) {
-        const pulse = pulseRefs.current[
-          pathIndex * PULSE_OFFSETS.length + pulseIndex
-        ];
+    let vertexCount = 0;
 
-        if (!pulse) continue;
+    const halfWidth = 0.006;
 
-        let progress =
-          (elapsed.current / PULSE_SPEEDS[pathIndex] +
-            PULSE_OFFSETS[pulseIndex]) %
-          1;
+    function writeVertex(x, y, light, edge) {
+      const offset = vertexCount * 3;
 
+      positions[offset] = x;
+      positions[offset + 1] = y;
+      positions[offset + 2] = CIRCUIT_DEPTH;
+
+      brightness[vertexCount] = light;
+      edges[vertexCount] = edge;
+
+      vertexCount++;
+    }
+
+    for (
+      let index = 0;
+      index < paths.current.length;
+      index++
+    ) {
+      let path = paths.current[index];
+
+      if (reducedMotion) {
+        // Reduced motion retains a static, partially drawn trail.
+      } else if (path.delay > 0) {
+        path.delay -= dt;
+      } else {
+        const velocity = dt * speed * path.speedVariation;
+
+        if (path.headProgress < 1) {
+          path.headProgress = Math.min(
+            1,
+            path.headProgress + velocity
+          );
+          path.tailProgress = Math.max(
+            0,
+            path.headProgress - trailLength
+          );
+        } else {
+          path.tailProgress = Math.min(
+            1,
+            path.tailProgress + velocity
+          );
+        }
+      }
+
+      if (
+        path.headProgress >= 1 &&
+        path.tailProgress >= 1
+      ) {
         if (randomizePaths) {
-          progress = (progress + (target?.index ?? 0) * 0.137) % 1;
-
-          if ((pathIndex + (target?.index ?? 0)) % 2 === 1) {
-            progress = 1 - progress;
-          }
+          path = generatePath(
+            index,
+            random(0.05, 0.35)
+          );
+        } else {
+          path.headProgress = 0;
+          path.tailProgress = 0;
+          path.delay = random(0.05, 0.35);
         }
 
-        progress = Math.floor(progress * segments) / segments;
-        curve.getPointAt(progress, pulseWorld);
-        pulse.position.copy(pulseWorld);
+        paths.current[index] = path;
+      }
+
+      const head = path.headProgress;
+      const tail = path.tailProgress;
+
+      if (head <= 0 || tail >= head) continue;
+
+      // Render only the visible part of the path
+      for (
+        let i = 0;
+        i < path.points.length - 1;
+        i++
+      ) {
+        const segmentStart =
+          path.lengths[i] /
+          path.totalLength;
+
+        const segmentEnd =
+          path.lengths[i + 1] /
+          path.totalLength;
+
+        const start = Math.max(
+          tail,
+          segmentStart
+        );
+
+        const end = Math.min(
+          head,
+          segmentEnd
+        );
+
+        if (start >= end) continue;
+
+        const a = path.points[i];
+        const b = path.points[i + 1];
+
+        const startT =
+          (start - segmentStart) /
+          (segmentEnd - segmentStart);
+
+        const endT =
+          (end - segmentStart) /
+          (segmentEnd - segmentStart);
+
+        const x1 =
+          a.x + (b.x - a.x) * startT;
+
+        const y1 =
+          a.y + (b.y - a.y) * startT;
+
+        const x2 =
+          a.x + (b.x - a.x) * endT;
+
+        const y2 =
+          a.y + (b.y - a.y) * endT;
+
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+
+        const length = Math.hypot(dx, dy);
+
+        if (length === 0) continue;
+
+        // Perpendicular vector creates trace width
+        const nx =
+          (-dy / length) * halfWidth;
+
+        const ny =
+          (dx / length) * halfWidth;
+
+        // Bright head, fading tail
+        const startLight =
+          THREE.MathUtils.clamp(
+            1 -
+              (head - start) /
+                trailLength,
+            0,
+            1
+          );
+
+        const endLight =
+          THREE.MathUtils.clamp(
+            1 -
+              (head - end) /
+                trailLength,
+            0,
+            1
+          );
+
+        // First triangle
+        writeVertex(
+          x1 + nx,
+          y1 + ny,
+          startLight,
+          1
+        );
+
+        writeVertex(
+          x1 - nx,
+          y1 - ny,
+          startLight,
+          -1
+        );
+
+        writeVertex(
+          x2 + nx,
+          y2 + ny,
+          endLight,
+          1
+        );
+
+        // Second triangle
+        writeVertex(
+          x1 - nx,
+          y1 - ny,
+          startLight,
+          -1
+        );
+
+        writeVertex(
+          x2 - nx,
+          y2 - ny,
+          endLight,
+          -1
+        );
+
+        writeVertex(
+          x2 + nx,
+          y2 + ny,
+          endLight,
+          1
+        );
       }
     }
 
-    for (let index = 0; index < nodeRefs.current.length; index += 1) {
-      const node = nodeRefs.current[index];
-      if (!node) continue;
+    geometry.setDrawRange(0, vertexCount);
 
-      const sparkPhase = (elapsed.current * 0.7 + index * 0.137) % 1;
-      const spark =
-        sparkPhase > 0.9
-          ? 1 + ((sparkPhase - 0.9) / 0.1) * 0.85
-          : 0.82 + Math.sin(elapsed.current * 4 + index * 1.7) * 0.18;
-      node.scale.setScalar(spark);
-    }
+    geometry.attributes.position.needsUpdate =
+      true;
+
+    geometry.attributes.brightness.needsUpdate =
+      true;
+
+    geometry.attributes.edge.needsUpdate =
+      true;
   });
 
   return (
     <group ref={groupRef} visible={false}>
-      {PATH_GEOMETRIES.map((geometry, index) => (
-        <line key={index} geometry={geometry} raycast={() => null}>
-          <lineBasicMaterial
-            ref={(material) => {
-              lineMaterials.current[index] = material;
-            }}
-            color={accentColor}
-            transparent
-            opacity={0}
-            depthWrite={false}
-            blending={THREE.AdditiveBlending}
-            toneMapped={false}
+      <mesh
+        frustumCulled={false}
+        raycast={() => null}
+        renderOrder={100}
+      >
+        <bufferGeometry ref={geometryRef}>
+          <bufferAttribute
+            attach="attributes-position"
+            args={[buffers.positions, 3]}
+            usage={THREE.DynamicDrawUsage}
           />
-        </line>
-      ))}
 
-      {NODE_POSITIONS.map((position, index) => (
-        <mesh
-          key={position.join("-")}
-          ref={(node) => {
-            nodeRefs.current[index] = node;
-          }}
-          position={position}
-          geometry={NODE_GEOMETRY}
-          raycast={() => null}
-        >
-          <meshBasicMaterial
-            ref={(material) => {
-              nodeMaterials.current[index] = material;
-            }}
-            color={accentColor}
-            transparent
-            opacity={0}
-            depthWrite={false}
-            blending={THREE.AdditiveBlending}
-            toneMapped={false}
+          <bufferAttribute
+            attach="attributes-brightness"
+            args={[buffers.brightness, 1]}
+            usage={THREE.DynamicDrawUsage}
           />
-        </mesh>
-      ))}
 
-      {PATH_CURVES.flatMap((_, pathIndex) =>
-        PULSE_OFFSETS.map((_, pulseIndex) => {
-          const index = pathIndex * PULSE_OFFSETS.length + pulseIndex;
+          <bufferAttribute
+            attach="attributes-edge"
+            args={[buffers.edges, 1]}
+            usage={THREE.DynamicDrawUsage}
+          />
+        </bufferGeometry>
 
-          return (
-            <mesh
-              key={`pulse-${index}`}
-              ref={(pulse) => {
-                pulseRefs.current[index] = pulse;
-              }}
-              geometry={PULSE_GEOMETRY}
-              raycast={() => null}
-            >
-              <meshBasicMaterial
-                ref={(material) => {
-                  pulseMaterials.current[index] = material;
-                }}
-                color={accentColor}
-                transparent
-                opacity={0}
-                depthWrite={false}
-                blending={THREE.AdditiveBlending}
-                toneMapped={false}
-              />
-            </mesh>
-          );
-        })
-      )}
+        <shaderMaterial
+          uniforms={uniforms}
+          vertexShader={vertexShader}
+          fragmentShader={fragmentShader}
+          transparent
+          depthWrite={false}
+          side={THREE.FrontSide}
+          blending={THREE.AdditiveBlending}
+          toneMapped={false}
+        />
+      </mesh>
     </group>
   );
 }

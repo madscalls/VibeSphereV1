@@ -2,10 +2,44 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useThree } from "@react-three/fiber";
 import gsap from "gsap";
 import * as THREE from "three";
+import { CIRCUIT_CONFIG } from "./circuitConfig.js";
 
 const ORIGIN = new THREE.Vector3();
 const CLICK_DISTANCE = 7;
 const CLICK_DURATION = 650;
+
+function createRoundedTileGeometry(width, height, radius) {
+  const left = -width / 2;
+  const bottom = -height / 2;
+  const right = width / 2;
+  const top = height / 2;
+  const shape = new THREE.Shape();
+
+  shape.moveTo(left + radius, bottom);
+  shape.lineTo(right - radius, bottom);
+  shape.quadraticCurveTo(right, bottom, right, bottom + radius);
+  shape.lineTo(right, top - radius);
+  shape.quadraticCurveTo(right, top, right - radius, top);
+  shape.lineTo(left + radius, top);
+  shape.quadraticCurveTo(left, top, left, top - radius);
+  shape.lineTo(left, bottom + radius);
+  shape.quadraticCurveTo(left, bottom, left + radius, bottom);
+
+  return new THREE.ShapeGeometry(shape, 6);
+}
+
+const TILE_GEOMETRY = createRoundedTileGeometry(0.42, 0.42, 0.035);
+const TILE_BORDER_GEOMETRY = new THREE.BufferGeometry().setFromPoints([
+  new THREE.Vector3(-0.175, -0.21, 0.002),
+  new THREE.Vector3(0.175, -0.21, 0.002),
+  new THREE.Vector3(0.21, -0.175, 0.002),
+  new THREE.Vector3(0.21, 0.175, 0.002),
+  new THREE.Vector3(0.175, 0.21, 0.002),
+  new THREE.Vector3(-0.175, 0.21, 0.002),
+  new THREE.Vector3(-0.21, 0.175, 0.002),
+  new THREE.Vector3(-0.21, -0.175, 0.002),
+  new THREE.Vector3(-0.175, -0.21, 0.002),
+]);
 
 export default function SphereTile({
   index,
@@ -15,10 +49,13 @@ export default function SphereTile({
   onSelect,
   hidden = false,
   interactionDisabled = false,
+  hoverColor = null,
 }) {
   const { camera, gl } = useThree();
   const groupRef = useRef(null);
   const tileRef = useRef(null);
+  const borderMaterialRef = useRef(null);
+  const borderColorTimeline = useRef(null);
   const tween = useRef(null);
   const isHovered = useRef(false);
   const pointerCleanup = useRef(null);
@@ -37,6 +74,7 @@ export default function SphereTile({
     group.rotateY(Math.PI);
 
     const tile = tileRef.current;
+    const borderMaterial = borderMaterialRef.current;
 
     return () => {
       tween.current?.kill();
@@ -44,6 +82,7 @@ export default function SphereTile({
         gsap.killTweensOf([
           tile.position,
           tile.scale,
+          borderMaterial,
         ]);
       }
     };
@@ -57,10 +96,53 @@ export default function SphereTile({
   );
 
   useEffect(() => {
+    borderColorTimeline.current?.kill();
+
+    const material = borderMaterialRef.current;
+    if (!material || !hoverColor || interactionDisabled) return;
+
+    const startIndex = CIRCUIT_CONFIG.palette.indexOf(hoverColor);
+    material.color.set(hoverColor);
+
+    if (
+      CIRCUIT_CONFIG.cycleColors &&
+      !reducedMotion &&
+      CIRCUIT_CONFIG.palette.length > 1
+    ) {
+      const timeline = gsap.timeline({ repeat: -1 });
+
+      for (
+        let offset = 1;
+        offset <= CIRCUIT_CONFIG.palette.length;
+        offset += 1
+      ) {
+        const nextColor = new THREE.Color(
+          CIRCUIT_CONFIG.palette[
+            (startIndex + offset) % CIRCUIT_CONFIG.palette.length
+          ]
+        );
+
+        timeline.to(material.color, {
+          r: nextColor.r,
+          g: nextColor.g,
+          b: nextColor.b,
+          duration: CIRCUIT_CONFIG.colorTransitionDuration,
+          ease: "sine.inOut",
+        });
+      }
+
+      borderColorTimeline.current = timeline;
+    }
+
+    return () => borderColorTimeline.current?.kill();
+  }, [hoverColor, interactionDisabled, reducedMotion]);
+
+  useEffect(() => {
     if (!interactionDisabled || !isHovered.current) return;
 
     isHovered.current = false;
     tween.current?.kill();
+    borderColorTimeline.current?.kill();
 
     gsap.to(tileRef.current.position, {
       z: 0,
@@ -75,11 +157,20 @@ export default function SphereTile({
       ease: "power2.out",
       overwrite: true,
     });
+    gsap.to(borderMaterialRef.current, {
+      opacity: 0,
+      duration: 0.2,
+      ease: "power2.out",
+      overwrite: true,
+    });
     onHoverEnd(index);
   }, [index, interactionDisabled, onHoverEnd]);
 
   function setHovered(hovered, event) {
-    if (interactionDisabled || isHovered.current === hovered) return;
+    if (
+      interactionDisabled ||
+      isHovered.current === hovered
+    ) return;
 
     event?.stopPropagation();
     isHovered.current = hovered;
@@ -97,6 +188,12 @@ export default function SphereTile({
       y: hovered ? 1.06 : 1,
       duration: reducedMotion ? 0.01 : hovered ? 0.24 : 0.38,
       ease: "power3.out",
+      overwrite: true,
+    });
+    gsap.to(borderMaterialRef.current, {
+      opacity: hovered ? 1 : 0,
+      duration: reducedMotion ? 0.01 : hovered ? 0.2 : 0.35,
+      ease: "power2.out",
       overwrite: true,
     });
 
@@ -214,17 +311,46 @@ export default function SphereTile({
 
   return (
     <group ref={groupRef}>
+      <line
+        geometry={TILE_BORDER_GEOMETRY}
+        visible={!hidden}
+        raycast={() => null}
+      >
+        <lineBasicMaterial
+          ref={borderMaterialRef}
+          color="#06ef35"
+          transparent
+          opacity={0}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </line>
+
       <mesh
         ref={tileRef}
+        geometry={TILE_GEOMETRY}
         visible={!hidden}
+        raycast={() => null}
+      >
+        <meshBasicMaterial color="#a8d8ff" />
+      </mesh>
+
+      <mesh
+        geometry={TILE_GEOMETRY}
+        visible={!hidden}
+        position={[0, 0, 0.001]}
         onPointerDown={beginPointerIntent}
         onPointerOver={(event) => setHovered(true, event)}
         onPointerOut={(event) => setHovered(false, event)}
       >
-        <planeGeometry args={[0.42, 0.42]} />
-
-        <meshBasicMaterial color="#a8d8ff" />
+        <meshBasicMaterial
+          transparent
+          opacity={0}
+          depthWrite={false}
+          side={THREE.DoubleSide}
+        />
       </mesh>
+
     </group>
   );
 }
