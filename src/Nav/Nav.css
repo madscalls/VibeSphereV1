@@ -16,6 +16,7 @@ nav ul {
 .nav-button {
   --text-stroke-color: rgba(255, 255, 255, 0.6);
   --animation-color: #e70d7e;
+  --color-offset: 0s;
   --fs-size: 0.9em;
   position: relative;
   display: inline-flex;
@@ -26,7 +27,7 @@ nav ul {
   border: 0;
   background: transparent;
   color: transparent;
-  font-family: Arial, sans-serif;
+  font-family: inherit;
   font-size: var(--fs-size);
   letter-spacing: 3px;
   line-height: 1;
@@ -50,7 +51,7 @@ nav ul {
 .nav-button:hover .hover-text,
 .nav-button:focus-within .hover-text {
   width: 100%;
-  animation: color-transition 4s ease-in-out infinite;
+  animation: color-transition 4s ease-in-out var(--color-offset) infinite;
 }
 
 @keyframes color-transition {
@@ -135,7 +136,7 @@ nav ul {
 
 .icon-button:hover .sparkles-icon,
 .icon-button:focus-visible .sparkles-icon {
-  animation: sparkle-transition 4s ease-in-out infinite;
+  animation: sparkle-transition 4s ease-in-out var(--color-offset) infinite;
 }
 
 .genre-picker:focus-within {

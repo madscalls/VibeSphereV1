@@ -1,5 +1,5 @@
 import './Nav.css'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 function Sparkles() {
   return (
@@ -19,12 +19,38 @@ function Sparkles() {
 function Nav() {
   const genres = ['Hip-Hop', 'Pop', 'R&B', 'EDM', 'Country', 'Reggae', 'Alternative']
   const [genre, setGenre] = useState('')
+  const previousColor = useRef(-1)
+
+  function randomizeStartColor(event) {
+    const control = event.currentTarget.closest('.nav-button')
+
+    if (!control) return
+
+    const choices = [0, 1, 2, 3, 4].filter(
+      (color) => color !== previousColor.current,
+    )
+    const color = choices[Math.floor(Math.random() * choices.length)]
+
+    previousColor.current = color
+    control.style.setProperty('--color-offset', `${color * -1}s`)
+  }
+
+  function randomizeKeyboardStartColor(event) {
+    if (event.currentTarget.matches(':focus-visible')) {
+      randomizeStartColor(event)
+    }
+  }
 
   return (
     <nav aria-label="VibeSphere Navigation">
       <ul>
         <li>
-          <a className="nav-button" href="/">
+          <a
+            className="nav-button"
+            href="./"
+            onMouseEnter={randomizeStartColor}
+            onFocus={randomizeKeyboardStartColor}
+          >
             <span aria-hidden="true">ALL</span>
             <span className="hover-text" aria-hidden="true">
               ALL
@@ -32,7 +58,10 @@ function Nav() {
           </a>
         </li>
         <li>
-          <label className="nav-button genre-picker">
+          <label
+            className="nav-button genre-picker"
+            onMouseEnter={randomizeStartColor}
+          >
             <span className="sr-only">Choose a genre</span>
             <span className="genre-value" aria-hidden="true">
               {genre || 'GENRES'}
@@ -44,6 +73,7 @@ function Nav() {
               name="genre"
               value={genre}
               aria-label="Choose a genre"
+              onFocus={randomizeKeyboardStartColor}
               onChange={(event) => setGenre(event.target.value)}
             >
               <option value="" disabled>
@@ -58,7 +88,13 @@ function Nav() {
           </label>
         </li>
         <li>
-          <a className="nav-button icon-button" href="/contact" aria-label="Sparkles">
+          <a
+            className="nav-button icon-button"
+            href="/contact"
+            aria-label="Sparkles"
+            onMouseEnter={randomizeStartColor}
+            onFocus={randomizeKeyboardStartColor}
+          >
             <Sparkles />
           </a>
         </li>

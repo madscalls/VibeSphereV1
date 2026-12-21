@@ -1,14 +1,52 @@
 :root {
+  /* Base colors */
+  --background: #08090b;
+  --surface: #111216;
+  --text-primary: #f5f5f5;
+  --text-secondary: #a0a0a8;
+  --border: rgba(255, 255, 255, 0.08);
+
+  /* Neon palette */
+  --neon-ice: #39f9ec;
+  --electric-green: #06ef35;
+  --neon-chartreuse: #f2ff49;
+  --electric-indigo: #5e2bff;
+  --fuchsia-flame: #e70d7e;
+
+  /* Pastel palette */
+  --pastel-blue: #a8d8ff;
+  --pastel-green: #a8ffd1;
+  --pastel-yellow: #fff4a8;
+  --pastel-purple: #c4b5fd;
+  --pastel-pink: #ffa8d8;
+
+  /* Dynamic theme */
+  --active-glow: var(--pastel-blue);
+  --glow-intensity: 0.5;
+
+  /* Layout */
+  --nav-height: 80px;
+  --border-radius: 12px;
+
+  /* Typography */
   color-scheme: dark;
-  background: #08090b;
-  font-family: system-ui, sans-serif;
+  color: var(--text-primary);
+  background: var(--background);
+
+  font-family: "Share Tech Mono", monospace;
   font-synthesis: none;
+  font-weight: 400;
+
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-* {
+/* Global reset */
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
@@ -24,10 +62,78 @@ body,
 #root,
 main {
   min-height: 100svh;
-  background: #08090b;
+  background: var(--background);
+}
+
+body {
+  overflow-x: hidden;
+}
+
+/* Application layout */
+
+#root {
+  display: flex;
+  flex-direction: column;
 }
 
 main {
+  flex: 1;
   display: flex;
   flex-direction: column;
+}
+
+/* Typography */
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Interactive elements */
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--active-glow);
+  outline-offset: 4px;
+}
+
+/* Media and 3D canvas */
+
+img,
+video {
+  display: block;
+  max-width: 100%;
+}
+
+canvas {
+  display: block;
 }
