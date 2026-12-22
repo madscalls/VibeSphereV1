@@ -624,7 +624,7 @@ export default function CircuitEffect({
 
         <meshBasicMaterial
   color={target?.color || accentColor}
-  side={THREE.DoubleSide}
+  side={THREE.FrontSide}
   depthTest={false}
   depthWrite={false}
   toneMapped={false}
