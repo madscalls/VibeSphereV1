@@ -119,65 +119,6 @@ function readActiveGlow() {
   );
 }
 
-// Vertex shader
-const vertexShader = `
-  attribute float brightness;
-  attribute float edge;
-
-  varying float vBrightness;
-  varying float vEdge;
-
-  void main() {
-    vBrightness = brightness;
-    vEdge = edge;
-
-    gl_Position =
-      projectionMatrix *
-      modelViewMatrix *
-      vec4(position, 1.0);
-  }
-`;
-
-// Fragment shader: creates a soft electrical glow
-const fragmentShader = `
-  uniform vec3 uColor;
-  uniform float uOpacity;
-  uniform float uGlow;
-
-  varying float vBrightness;
-  varying float vEdge;
-
-  void main() {
-    float distanceFromCenter = abs(vEdge);
-
-    float core =
-      1.0 - smoothstep(0.08, 0.42, distanceFromCenter);
-
-    float halo =
-      exp(-distanceFromCenter * 2.0);
-
-    float intensity =
-      core + halo * uGlow * 0.75;
-
-    float alpha =
-      max(0.035, intensity) *
-      vBrightness *
-      uOpacity *
-      (1.0 - smoothstep(
-        0.9,
-        1.05,
-        distanceFromCenter
-      ));
-
-    gl_FragColor = vec4(
-      mix(uColor, vec3(1.0), core * 0.42),
-      clamp(alpha, 0.0, 1.0)
-    );
-
-    #include <colorspace_fragment>
-  }
-`;
-
 export default function CircuitEffect({
   target,
   active,
@@ -185,6 +126,7 @@ export default function CircuitEffect({
   console.log("CIRCUIT STATE", active, target);
   const groupRef = useRef(null);
   const geometryRef = useRef(null);
+  const materialRef = useRef(null);
 
   const paths = useRef([]);
 
@@ -373,8 +315,14 @@ export default function CircuitEffect({
     if (!active || !geometryRef.current) {
       return;
     }
+// Synchronize the material with GSAP's animated color
+  if (materialRef.current) {
+    materialRef.current.color.copy(
+      uniforms.uColor.value
+    );
+  }
 
-    const dt = Math.min(delta, 0.05);
+  const dt = Math.min(delta, 0.05);
 
     const geometry = geometryRef.current;
     const positions =
@@ -623,6 +571,7 @@ export default function CircuitEffect({
         </bufferGeometry>
 
         <meshBasicMaterial
+        ref={materialRef}
   color={target?.color || accentColor}
   side={THREE.FrontSide}
   depthTest={false}
