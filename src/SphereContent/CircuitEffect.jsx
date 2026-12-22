@@ -182,6 +182,7 @@ export default function CircuitEffect({
   target,
   active,
 }) {
+  console.log("CIRCUIT STATE", active, target);
   const groupRef = useRef(null);
   const geometryRef = useRef(null);
 
@@ -595,7 +596,7 @@ export default function CircuitEffect({
   });
 
   return (
-    <group ref={groupRef} visible={false}>
+    <group ref={groupRef} visible={active}>
       <mesh
         frustumCulled={false}
         raycast={() => null}
@@ -621,16 +622,13 @@ export default function CircuitEffect({
           />
         </bufferGeometry>
 
-        <shaderMaterial
-          uniforms={uniforms}
-          vertexShader={vertexShader}
-          fragmentShader={fragmentShader}
-          transparent
-          depthWrite={false}
-          side={THREE.FrontSide}
-          blending={THREE.AdditiveBlending}
-          toneMapped={false}
-        />
+        <meshBasicMaterial
+  color={target?.color || accentColor}
+  side={THREE.DoubleSide}
+  depthTest={false}
+  depthWrite={false}
+  toneMapped={false}
+/>
       </mesh>
     </group>
   );

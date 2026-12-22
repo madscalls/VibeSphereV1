@@ -17,8 +17,8 @@ export default function SphereContent() {
 
 const [hoverTarget, setHoverTarget] = useState(null);
 const [selection, setSelection] = useState(null);
-
 const circuitActive = Boolean(hoverTarget) && !selection;
+
   const positions = useMemo(
     () => generateSpherePositions(100, 3),
     []
@@ -32,22 +32,25 @@ const handleTileHoverEnd = useCallback((index) => {
   });
 }, []);
 
-  const handleTileHover = useCallback((index, position) => {
-    const choices = CIRCUIT_CONFIG.palette
-      .map((_, colorIndex) => colorIndex)
-      .filter((colorIndex) => colorIndex !== previousPaletteIndex.current);
-    const colorIndex =
-      choices[Math.floor(Math.random() * choices.length)] ?? 0;
+const handleTileHover = useCallback((index, position) => {
+  console.log("PARENT HOVER", index, position);
 
-    previousPaletteIndex.current = colorIndex;
-    setHoverTarget({
-      index,
-      position,
-      color: CIRCUIT_CONFIG.palette[colorIndex],
-      colorIndex,
-    });
-    setCircuitActive(true);
-  }, []);
+  const choices = CIRCUIT_CONFIG.palette
+    .map((_, colorIndex) => colorIndex)
+    .filter((colorIndex) => colorIndex !== previousPaletteIndex.current);
+
+  const colorIndex =
+    choices[Math.floor(Math.random() * choices.length)] ?? 0;
+
+  previousPaletteIndex.current = colorIndex;
+
+  setHoverTarget({
+    index,
+    position,
+    color: CIRCUIT_CONFIG.palette[colorIndex],
+    colorIndex,
+  });
+}, []);
 
 const handleTileSelect = useCallback(({ index, originRect }) => {
   setHoverTarget(null);

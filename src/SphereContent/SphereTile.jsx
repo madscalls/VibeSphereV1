@@ -167,6 +167,7 @@ export default function SphereTile({
   }, [index, interactionDisabled, onHoverEnd]);
 
   function setHovered(hovered, event) {
+    console.log("HOVER DETECTED", index, hovered);
     if (
       interactionDisabled ||
       isHovered.current === hovered
