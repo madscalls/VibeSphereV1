@@ -1,4 +1,13 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
+import gsap from "gsap";
+import * as THREE from "three";
 import { Canvas } from "@react-three/fiber";
 
 import SphereTile from "./SphereTile.jsx";
@@ -15,60 +24,136 @@ export default function SphereContent() {
   const sphereRef = useRef(null);
   const previousPaletteIndex = useRef(-1);
 
-const [hoverTarget, setHoverTarget] = useState(null);
-const [selection, setSelection] = useState(null);
-const circuitActive = Boolean(hoverTarget) && !selection;
+  // Interaction state
+  const [hoverTarget, setHoverTarget] = useState(null);
+  const [selection, setSelection] = useState(null);
 
+  const circuitActive = Boolean(hoverTarget) && !selection;
+
+  // Shared electrical color
+  const sharedColor = useMemo(
+    () => new THREE.Color(CIRCUIT_CONFIG.accentColor),
+    []
+  );
+
+  // Master GSAP color animation
+  useEffect(() => {
+    if (!circuitActive || !hoverTarget) return;
+
+    const {
+      palette,
+      cycleColors,
+      colorTransitionDuration,
+    } = CIRCUIT_CONFIG;
+
+    sharedColor.set(hoverTarget.color);
+
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+
+    if (
+      !cycleColors ||
+      reducedMotion ||
+      palette.length < 2
+    ) {
+      return;
+    }
+
+    const timeline = gsap.timeline({
+      repeat: -1,
+    });
+
+    for (
+      let offset = 1;
+      offset <= palette.length;
+      offset++
+    ) {
+      const nextColor = new THREE.Color(
+        palette[
+          (hoverTarget.colorIndex + offset) %
+            palette.length
+        ]
+      );
+
+      timeline.to(sharedColor, {
+        r: nextColor.r,
+        g: nextColor.g,
+        b: nextColor.b,
+        duration: colorTransitionDuration,
+        ease: "sine.inOut",
+      });
+    }
+
+    return () => timeline.kill();
+  }, [circuitActive, hoverTarget, sharedColor]);
+
+  // Generate sphere tile positions
   const positions = useMemo(
     () => generateSpherePositions(100, 3),
     []
   );
 
-const handleTileHoverEnd = useCallback((index) => {
-  setHoverTarget((current) => {
-    return current?.index === index
-      ? null
-      : current;
-  });
-}, []);
+  // Clear hover state
+  const handleTileHoverEnd = useCallback((index) => {
+    setHoverTarget((current) => {
+      return current?.index === index
+        ? null
+        : current;
+    });
+  }, []);
 
-const handleTileHover = useCallback((index, position) => {
-  console.log("PARENT HOVER", index, position);
+  // Activate tile and choose a starting color
+  const handleTileHover = useCallback(
+    (index, position) => {
+      const choices = CIRCUIT_CONFIG.palette
+        .map((_, colorIndex) => colorIndex)
+        .filter(
+          (colorIndex) =>
+            colorIndex !== previousPaletteIndex.current
+        );
 
-  const choices = CIRCUIT_CONFIG.palette
-    .map((_, colorIndex) => colorIndex)
-    .filter((colorIndex) => colorIndex !== previousPaletteIndex.current);
+      const colorIndex =
+        choices[
+          Math.floor(Math.random() * choices.length)
+        ] ?? 0;
 
-  const colorIndex =
-    choices[Math.floor(Math.random() * choices.length)] ?? 0;
+      previousPaletteIndex.current = colorIndex;
 
-  previousPaletteIndex.current = colorIndex;
+      setHoverTarget({
+        index,
+        position,
+        color: CIRCUIT_CONFIG.palette[colorIndex],
+        colorIndex,
+      });
+    },
+    []
+  );
 
-  setHoverTarget({
-    index,
-    position,
-    color: CIRCUIT_CONFIG.palette[colorIndex],
-    colorIndex,
-  });
-}, []);
+  // Open selected video
+  const handleTileSelect = useCallback(
+    ({ index, originRect }) => {
+      setHoverTarget(null);
 
-const handleTileSelect = useCallback(({ index, originRect }) => {
-  setHoverTarget(null);
+      setSelection({
+        index,
+        originRect,
+        video: mockVideos[index],
+      });
+    },
+    []
+  );
 
-  setSelection({
-    index,
-    originRect,
-    video: mockVideos[index],
-  });
-}, []);
-
+  // Close selected video
   const handleSelectionClosed = useCallback(() => {
     setSelection(null);
   }, []);
 
   return (
     <div
-      className={`sphere-container${selection ? " sphere-container--locked" : ""}`}
+      className={`sphere-container${
+        selection ? " sphere-container--locked" : ""
+      }`}
     >
       <Canvas
         camera={{
@@ -87,16 +172,15 @@ const handleTileSelect = useCallback(({ index, originRect }) => {
               onSelect={handleTileSelect}
               hidden={selection?.index === index}
               interactionDisabled={Boolean(selection)}
-              hoverColor={
-                hoverTarget?.index === index
-                  ? hoverTarget.color
-                  : null
-              }
+              sharedColor={sharedColor}
+              isActiveTile={hoverTarget?.index === index}
             />
           ))}
+
           <CircuitEffect
             target={hoverTarget}
             active={circuitActive}
+            sharedColor={sharedColor}
           />
         </group>
 
@@ -105,7 +189,6 @@ const handleTileSelect = useCallback(({ index, originRect }) => {
           paused={Boolean(selection)}
           hovering={circuitActive}
         />
-
       </Canvas>
 
       {selection && (

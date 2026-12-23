@@ -1,12 +1,11 @@
 import {
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
 } from "react";
 
-import { useFrame } from "@react-three/fiber";
 import gsap from "gsap";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { CIRCUIT_CONFIG } from "./circuitConfig.js";
 
@@ -16,16 +15,19 @@ const {
   speed,
   trailLength,
   randomizePaths,
-  glowIntensity,
   accentColor,
-  cycleColors,
-  colorTransitionDuration,
-  palette,
 } = CIRCUIT_CONFIG;
 
 // Geometry settings
 const TILE_EDGE = 0.21;
-const CIRCUIT_DEPTH = 0.015;
+const CIRCUIT_DEPTH = -0.025;
+
+// Electrical glow layers
+const GLOW_LAYERS = [
+  { halfWidth: 0.024, opacity: 0.06 },
+  { halfWidth: 0.012, opacity: 0.18 },
+  { halfWidth: 0.006, opacity: 1 },
+];
 
 const MIN_SEGMENT = 0.03;
 const MAX_SEGMENT = 0.075;
@@ -43,8 +45,12 @@ const DIRECTIONS = [
 const random = (min, max) =>
   min + Math.random() * (max - min);
 
+// Generate randomized electrical paths
 function generatePath(index, delay = 0) {
-  let direction = [...DIRECTIONS[index % DIRECTIONS.length]];
+  let direction = [
+    ...DIRECTIONS[index % DIRECTIONS.length],
+  ];
+
   const [initialX, initialY] = direction;
   const offset = random(-0.18, 0.18);
 
@@ -66,6 +72,7 @@ function generatePath(index, delay = 0) {
 
     if (i > 0 && Math.random() < 0.58) {
       const turn = Math.random() < 0.5 ? 1 : -1;
+
       direction = [
         -direction[1] * turn,
         direction[0] * turn,
@@ -79,7 +86,11 @@ function generatePath(index, delay = 0) {
       Math.abs(nextX) > CIRCUIT_EXTENT ||
       Math.abs(nextY) > CIRCUIT_EXTENT
     ) {
-      direction = [-direction[0], -direction[1]];
+      direction = [
+        -direction[0],
+        -direction[1],
+      ];
+
       nextX = x + direction[0] * distance;
       nextY = y + direction[1] * distance;
     }
@@ -96,6 +107,7 @@ function generatePath(index, delay = 0) {
 
     points.push(next);
     lengths.push(totalLength);
+
     x = nextX;
     y = nextY;
   }
@@ -111,33 +123,25 @@ function generatePath(index, delay = 0) {
   };
 }
 
-function readActiveGlow() {
-  return (
-    getComputedStyle(document.documentElement)
-      .getPropertyValue("--active-glow")
-      .trim() || accentColor
-  );
-}
-
 export default function CircuitEffect({
   target,
   active,
+  sharedColor,
 }) {
-  console.log("CIRCUIT STATE", active, target);
+  // Object references
   const groupRef = useRef(null);
   const geometryRef = useRef(null);
   const materialRef = useRef(null);
 
+  // Active electrical paths
   const paths = useRef([]);
-
-  const fadeTween = useRef(null);
-  const colorTimeline = useRef(null);
 
   const lookTarget = useMemo(
     () => new THREE.Object3D(),
     []
   );
 
+  // Accessibility preference
   const reducedMotion = useMemo(
     () =>
       window.matchMedia(
@@ -149,39 +153,21 @@ export default function CircuitEffect({
   // Preallocate geometry buffers
   const buffers = useMemo(() => {
     const maxVertices =
-      branches * segments * 6;
+      branches *
+      segments *
+      6 *
+      GLOW_LAYERS.length;
 
     return {
       positions: new Float32Array(
         maxVertices * 3
       ),
 
-      brightness: new Float32Array(
-        maxVertices
-      ),
-
-      edges: new Float32Array(
-        maxVertices
+      colors: new Float32Array(
+        maxVertices * 4
       ),
     };
   }, []);
-
-  const uniforms = useMemo(
-    () => ({
-      uColor: {
-        value: new THREE.Color(accentColor),
-      },
-
-      uOpacity: {
-        value: 0,
-      },
-
-      uGlow: {
-        value: glowIntensity / 20,
-      },
-    }),
-    []
-  );
 
   // Position circuitry behind the hovered tile
   useLayoutEffect(() => {
@@ -207,148 +193,96 @@ export default function CircuitEffect({
   useLayoutEffect(() => {
     if (!active) return;
 
-    paths.current = Array.from({ length: branches }, (_, index) => {
-      const path = generatePath(
-        index,
-        reducedMotion ? 0 : random(0, 0.45)
-      );
+    paths.current = Array.from(
+      { length: branches },
+      (_, index) => {
+        const path = generatePath(
+          index,
+          reducedMotion ? 0 : random(0, 0.45)
+        );
 
-      if (reducedMotion) {
-        path.headProgress = 0.72;
-      } else {
-        path.headProgress = random(0.12, 0.42);
+        if (reducedMotion) {
+          path.headProgress = 0.72;
+        } else {
+          path.headProgress = random(0.12, 0.42);
+        }
+
+        path.tailProgress = Math.max(
+          0,
+          path.headProgress - trailLength
+        );
+
+        return path;
       }
-
-      path.tailProgress = Math.max(
-        0,
-        path.headProgress - trailLength
-      );
-
-      return path;
-    });
+    );
 
     return () => {
       paths.current = [];
     };
   }, [active, target, reducedMotion]);
 
-  // GSAP activation and color animation
-  useEffect(() => {
-    const group = groupRef.current;
 
-    fadeTween.current?.kill();
-    colorTimeline.current?.kill();
+  // Subtle circuitry fade-in
+useLayoutEffect(() => {
+  const material = materialRef.current;
 
-    if (active) {
-      if (group) group.visible = true;
+  if (!active || !material) return;
 
-      const startIndex =
-        target?.colorIndex ?? palette.indexOf(target?.color);
-      uniforms.uColor.value
-        .set(target?.color || readActiveGlow() || accentColor);
-
-      fadeTween.current = gsap.to(
-        uniforms.uOpacity,
-        {
-          value: 1,
-          duration: reducedMotion ? 0 : 0.3,
-          ease: "power2.out",
-          overwrite: true,
-        }
-      );
-
-      if (
-        cycleColors &&
-        !reducedMotion &&
-        palette.length > 1
-      ) {
-        const timeline = gsap.timeline({
-          repeat: -1,
-        });
-
-        for (let offset = 1; offset <= palette.length; offset += 1) {
-          const color =
-            palette[(startIndex + offset) % palette.length];
-          const nextColor =
-            new THREE.Color(color);
-
-          timeline.to(
-            uniforms.uColor.value,
-            {
-              r: nextColor.r,
-              g: nextColor.g,
-              b: nextColor.b,
-
-              duration: colorTransitionDuration,
-
-              ease: "sine.inOut",
-            }
-          );
-        }
-
-        colorTimeline.current = timeline;
-      }
-    } else {
-      fadeTween.current = gsap.to(
-        uniforms.uOpacity,
-        {
-          value: 0,
-          duration: reducedMotion ? 0 : 0.35,
-          ease: "power2.out",
-          overwrite: true,
-
-          onComplete: () => {
-            if (group) group.visible = false;
-          },
-        }
-      );
+  const tween = gsap.fromTo(
+    material,
+    { opacity: 0 },
+    {
+      opacity: 1,
+      duration: reducedMotion ? 0 : 0.45,
+      ease: "power1.out",
+      overwrite: true,
     }
+  );
 
-    return () => {
-      fadeTween.current?.kill();
-      colorTimeline.current?.kill();
-    };
-  }, [active, target, uniforms, reducedMotion]);
-
+  return () => tween.kill();
+}, [active, target, reducedMotion]);
   // Draw and erase electrical snakes
   useFrame((_, delta) => {
     if (!active || !geometryRef.current) {
       return;
     }
-// Synchronize the material with GSAP's animated color
-  if (materialRef.current) {
-    materialRef.current.color.copy(
-      uniforms.uColor.value
-    );
-  }
 
-  const dt = Math.min(delta, 0.05);
+    // Synchronize with the master color animation
+    if (materialRef.current && sharedColor) {
+      materialRef.current.color.copy(sharedColor);
+    }
+
+    const dt = Math.min(delta, 0.05);
 
     const geometry = geometryRef.current;
+
     const positions =
       geometry.attributes.position.array;
-    const brightness =
-      geometry.attributes.brightness.array;
-    const edges =
-      geometry.attributes.edge.array;
+
+    const colors =
+      geometry.attributes.color.array;
 
     let vertexCount = 0;
 
-    const halfWidth = 0.006;
-
-    function writeVertex(x, y, light, edge) {
+    // Write vertex position and transparency
+    function writeVertex(x, y, light) {
       const offset = vertexCount * 3;
 
       positions[offset] = x;
       positions[offset + 1] = y;
       positions[offset + 2] = CIRCUIT_DEPTH;
 
-      brightness[vertexCount] = light;
-      edges[vertexCount] = edge;
+      const colorOffset = vertexCount * 4;
+
+      colors[colorOffset] = 1;
+      colors[colorOffset + 1] = 1;
+      colors[colorOffset + 2] = 1;
+      colors[colorOffset + 3] = light;
 
       vertexCount++;
     }
 
+    // Iterate through each electrical path
     for (
       let index = 0;
       index < paths.current.length;
@@ -356,18 +290,21 @@ export default function CircuitEffect({
     ) {
       let path = paths.current[index];
 
+      // Update head and tail positions
       if (reducedMotion) {
-        // Reduced motion retains a static, partially drawn trail.
+        // Keep a static trail for reduced motion
       } else if (path.delay > 0) {
         path.delay -= dt;
       } else {
-        const velocity = dt * speed * path.speedVariation;
+        const velocity =
+          dt * speed * path.speedVariation;
 
         if (path.headProgress < 1) {
           path.headProgress = Math.min(
             1,
             path.headProgress + velocity
           );
+
           path.tailProgress = Math.max(
             0,
             path.headProgress - trailLength
@@ -380,6 +317,7 @@ export default function CircuitEffect({
         }
       }
 
+      // Regenerate completed paths
       if (
         path.headProgress >= 1 &&
         path.tailProgress >= 1
@@ -403,19 +341,17 @@ export default function CircuitEffect({
 
       if (head <= 0 || tail >= head) continue;
 
-      // Render only the visible part of the path
+      // Render only visible path segments
       for (
         let i = 0;
         i < path.points.length - 1;
         i++
       ) {
         const segmentStart =
-          path.lengths[i] /
-          path.totalLength;
+          path.lengths[i] / path.totalLength;
 
         const segmentEnd =
-          path.lengths[i + 1] /
-          path.totalLength;
+          path.lengths[i + 1] / path.totalLength;
 
         const start = Math.max(
           tail,
@@ -440,6 +376,7 @@ export default function CircuitEffect({
           (end - segmentStart) /
           (segmentEnd - segmentStart);
 
+        // Interpolate segment coordinates
         const x1 =
           a.x + (b.x - a.x) * startT;
 
@@ -459,92 +396,89 @@ export default function CircuitEffect({
 
         if (length === 0) continue;
 
-        // Perpendicular vector creates trace width
-        const nx =
-          (-dy / length) * halfWidth;
-
-        const ny =
-          (dx / length) * halfWidth;
-
         // Bright head, fading tail
-        const startLight =
-          THREE.MathUtils.clamp(
-            1 -
-              (head - start) /
-                trailLength,
-            0,
-            1
+        const startLight = THREE.MathUtils.clamp(
+          1 - (head - start) / trailLength,
+          0,
+          1
+        );
+
+        const endLight = THREE.MathUtils.clamp(
+          1 - (head - end) / trailLength,
+          0,
+          1
+        );
+
+        // Render each electrical glow layer
+        for (const layer of GLOW_LAYERS) {
+          const nx =
+            (-dy / length) * layer.halfWidth;
+
+          const ny =
+            (dx / length) * layer.halfWidth;
+
+          const startAlpha =
+            startLight * layer.opacity;
+
+          const endAlpha =
+            endLight * layer.opacity;
+
+          // First triangle
+          writeVertex(
+            x1 + nx,
+            y1 + ny,
+            startAlpha
           );
 
-        const endLight =
-          THREE.MathUtils.clamp(
-            1 -
-              (head - end) /
-                trailLength,
-            0,
-            1
+          writeVertex(
+            x1 - nx,
+            y1 - ny,
+            startAlpha
           );
 
-        // First triangle
-        writeVertex(
-          x1 + nx,
-          y1 + ny,
-          startLight,
-          1
-        );
+          writeVertex(
+            x2 + nx,
+            y2 + ny,
+            endAlpha
+          );
 
-        writeVertex(
-          x1 - nx,
-          y1 - ny,
-          startLight,
-          -1
-        );
+          // Second triangle
+          writeVertex(
+            x1 - nx,
+            y1 - ny,
+            startAlpha
+          );
 
-        writeVertex(
-          x2 + nx,
-          y2 + ny,
-          endLight,
-          1
-        );
+          writeVertex(
+            x2 - nx,
+            y2 - ny,
+            endAlpha
+          );
 
-        // Second triangle
-        writeVertex(
-          x1 - nx,
-          y1 - ny,
-          startLight,
-          -1
-        );
-
-        writeVertex(
-          x2 - nx,
-          y2 - ny,
-          endLight,
-          -1
-        );
-
-        writeVertex(
-          x2 + nx,
-          y2 + ny,
-          endLight,
-          1
-        );
+          writeVertex(
+            x2 + nx,
+            y2 + ny,
+            endAlpha
+          );
+        }
       }
     }
 
+    // Update rendered geometry
     geometry.setDrawRange(0, vertexCount);
 
     geometry.attributes.position.needsUpdate =
       true;
 
-    geometry.attributes.brightness.needsUpdate =
-      true;
-
-    geometry.attributes.edge.needsUpdate =
+    geometry.attributes.color.needsUpdate =
       true;
   });
 
   return (
-    <group ref={groupRef} visible={active}>
+    <group
+      ref={groupRef}
+      visible={active}
+    >
       <mesh
         frustumCulled={false}
         raycast={() => null}
@@ -558,26 +492,23 @@ export default function CircuitEffect({
           />
 
           <bufferAttribute
-            attach="attributes-brightness"
-            args={[buffers.brightness, 1]}
-            usage={THREE.DynamicDrawUsage}
-          />
-
-          <bufferAttribute
-            attach="attributes-edge"
-            args={[buffers.edges, 1]}
+            attach="attributes-color"
+            args={[buffers.colors, 4]}
             usage={THREE.DynamicDrawUsage}
           />
         </bufferGeometry>
 
         <meshBasicMaterial
-        ref={materialRef}
-  color={target?.color || accentColor}
-  side={THREE.FrontSide}
-  depthTest={false}
-  depthWrite={false}
-  toneMapped={false}
-/>
+          ref={materialRef}
+          color={target?.color || accentColor}
+          vertexColors
+          transparent
+          blending={THREE.AdditiveBlending}
+          side={THREE.FrontSide}
+          depthTest={true}
+          depthWrite={false}
+          toneMapped={false}
+        />
       </mesh>
     </group>
   );

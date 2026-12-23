@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useThree, useFrame } from "@react-three/fiber";
 import gsap from "gsap";
 import * as THREE from "three";
-import { CIRCUIT_CONFIG } from "./circuitConfig.js";
 
 const ORIGIN = new THREE.Vector3();
 const CLICK_DISTANCE = 7;
@@ -58,7 +57,8 @@ export default function SphereTile({
   onSelect,
   hidden = false,
   interactionDisabled = false,
-  hoverColor = null,
+sharedColor,
+isActiveTile = false,
 }) {
   const { camera, gl } = useThree();
 
@@ -69,7 +69,6 @@ export default function SphereTile({
   const borderMaterialRef = useRef(null);
 
   // Animation references
-  const borderColorTimeline = useRef(null);
   const tween = useRef(null);
 
   // Interaction references
@@ -132,60 +131,6 @@ export default function SphereTile({
     []
   );
 
-  // Animate the border through the neon color palette
-  useEffect(() => {
-    borderColorTimeline.current?.kill();
-
-    const material = borderMaterialRef.current;
-
-    if (!material || !hoverColor || interactionDisabled) {
-      return;
-    }
-
-    const startIndex =
-      CIRCUIT_CONFIG.palette.indexOf(hoverColor);
-
-    material.color.set(hoverColor);
-
-    if (
-      CIRCUIT_CONFIG.cycleColors &&
-      !reducedMotion &&
-      CIRCUIT_CONFIG.palette.length > 1
-    ) {
-      const timeline = gsap.timeline({
-        repeat: -1,
-      });
-
-      for (
-        let offset = 1;
-        offset <= CIRCUIT_CONFIG.palette.length;
-        offset += 1
-      ) {
-        const nextColor = new THREE.Color(
-          CIRCUIT_CONFIG.palette[
-            (startIndex + offset) %
-              CIRCUIT_CONFIG.palette.length
-          ]
-        );
-
-        timeline.to(material.color, {
-          r: nextColor.r,
-          g: nextColor.g,
-          b: nextColor.b,
-          duration:
-            CIRCUIT_CONFIG.colorTransitionDuration,
-          ease: "sine.inOut",
-        });
-      }
-
-      borderColorTimeline.current = timeline;
-    }
-
-    return () => {
-      borderColorTimeline.current?.kill();
-    };
-  }, [hoverColor, interactionDisabled, reducedMotion]);
-
   // Reset hover when interaction is disabled
   useEffect(() => {
     if (!interactionDisabled || !isHovered.current) {
@@ -195,7 +140,6 @@ export default function SphereTile({
     isHovered.current = false;
 
     tween.current?.kill();
-    borderColorTimeline.current?.kill();
 
     gsap.to(tileRef.current.position, {
       z: 0,
@@ -460,6 +404,15 @@ export default function SphereTile({
 
   // Check camera-facing visibility every frame
   useFrame(() => {
+    if (
+  isActiveTile &&
+  !interactionDisabled &&
+  sharedColor &&
+  borderMaterialRef.current
+) {
+  borderMaterialRef.current.color.copy(sharedColor);
+}
+
     const group = groupRef.current;
     const border = borderRef.current;
 
