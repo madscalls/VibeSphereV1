@@ -1,7 +1,7 @@
 import { useLayoutEffect } from "react";
 import { useThree } from "@react-three/fiber";
 
-const SPHERE_RADIUS = 3.6;
+const SPHERE_RADIUS = 3.8;
 
 export default function ResponsiveCamera() {
   const { camera, size } = useThree();
@@ -26,7 +26,7 @@ export default function ResponsiveCamera() {
       horizontalFov
     );
 
-    const padding = 1.08;
+    const padding = 1.15;
 
     const distance =
       (SPHERE_RADIUS * padding) /

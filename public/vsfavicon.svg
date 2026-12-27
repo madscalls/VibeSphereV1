@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="2"></feGaussianBlur>
+    </filter>
+  </defs>
+  <g fill="none" stroke="#39f9ec" stroke-width="3" filter="url(#glow)" opacity=".6">
+    <circle cx="50" cy="50" r="34"></circle>
+    <ellipse cx="50" cy="50" rx="16" ry="34" transform="rotate(40 50 50)"></ellipse>
+    <ellipse cx="50" cy="50" rx="16" ry="34" transform="rotate(-50 50 50)"></ellipse>
+  </g>
+  <g fill="none" stroke="#39f9ec" stroke-width="2.8">
+    <circle cx="50" cy="50" r="34"></circle>
+    <ellipse cx="50" cy="50" rx="16" ry="34" transform="rotate(40 50 50)"></ellipse>
+    <ellipse cx="50" cy="50" rx="16" ry="34" transform="rotate(-50 50 50)"></ellipse>
+  </g>
+  <g fill="#a8fff8">
+    <circle cx="31" cy="23" r="3"></circle>
+    <circle cx="76" cy="68" r="3"></circle>
+    <circle cx="50" cy="50" r="4"></circle>
+  </g>
+</svg>
