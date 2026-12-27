@@ -23,13 +23,27 @@ export default function VideoOverlay({ selection, onClosed }) {
       "(prefers-reduced-motion: reduce)"
     ).matches;
     const travelDuration = reducedMotion ? 0.01 : 0.72;
+    const viewportWidth =
+      window.visualViewport?.width ?? window.innerWidth;
+
+    const viewportHeight =
+      window.visualViewport?.height ?? window.innerHeight;
+
+    const detailsHeight = viewportWidth <= 600 ? 144 : 120;
+
     const targetWidth = Math.min(
-      window.innerWidth * 0.88,
+      viewportWidth * 0.92,
       960,
-      Math.max(120, (window.innerHeight - 180) * 16 / 9)
+      Math.max(
+        120,
+        (viewportHeight - detailsHeight - 32) * 16 / 9
+      )
     );
 
-    const targetHeight = targetWidth * (9 / 16) + 120;
+    const targetHeight = Math.min(
+      targetWidth * (9 / 16) + detailsHeight,
+      viewportHeight - 24
+    );
 
     gsap.set(previewRef.current, {
       left: selection.originRect.left,

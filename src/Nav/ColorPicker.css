@@ -267,3 +267,26 @@
     transition: none;
   }
 }
+
+@media (max-width: 768px) {
+  .vibe-nav .color-picker__panel {
+    width: 224px;
+  }
+
+  .color-picker__hex {
+    font-size: 16px;
+  }
+
+  .color-picker__swatch {
+    width: 28px;
+    height: 28px;
+  }
+
+  .color-picker__presets {
+    gap: 4px;
+  }
+
+  .color-picker__reset {
+    min-height: 44px;
+  }
+}

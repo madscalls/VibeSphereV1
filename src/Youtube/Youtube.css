@@ -129,3 +129,47 @@
 .video-preview__external:hover {
   text-decoration: underline;
 }
+
+
+/* Responsive playback */
+
+.video-preview {
+  max-width: calc(100vw - 16px);
+  max-height: calc(100svh - 16px);
+}
+
+.video-preview__copy {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.video-preview__details {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+@media (max-width: 600px), (pointer: coarse) {
+  .video-preview__close {
+    width: 44px;
+    height: 44px;
+    top: 6px;
+    right: 6px;
+  }
+
+  .video-preview__external {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+  }
+}
+
+@media (max-height: 500px) {
+  .video-preview__copy {
+    max-height: 100px;
+    padding: 8px 12px;
+  }
+
+  .video-preview__copy h2 {
+    font-size: 1rem;
+  }
+}

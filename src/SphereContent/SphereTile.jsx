@@ -323,6 +323,15 @@ isActiveTile = false,
     const nativeEvent =
       event.nativeEvent ?? event;
 
+    if (nativeEvent.isPrimary === false) return;
+
+    event.stopPropagation();
+
+    const clickDistance =
+      nativeEvent.pointerType === "touch"
+        ? 12
+        : CLICK_DISTANCE;
+
     const pointerId = nativeEvent.pointerId;
     const startX = nativeEvent.clientX;
     const startY = nativeEvent.clientY;
@@ -341,7 +350,7 @@ isActiveTile = false,
         Math.hypot(
           pointerEvent.clientX - startX,
           pointerEvent.clientY - startY
-        ) > CLICK_DISTANCE
+        ) > clickDistance
       ) {
         moved = true;
       }
@@ -371,8 +380,14 @@ isActiveTile = false,
         return;
       }
 
+      const releaseDistance = Math.hypot(
+        pointerEvent.clientX - startX,
+        pointerEvent.clientY - startY
+      );
+
       const isClick =
         !moved &&
+        releaseDistance <= clickDistance &&
         performance.now() - startTime <=
           CLICK_DURATION;
 
@@ -494,6 +509,7 @@ isActiveTile = false,
         position={[0, 0, 0.001]}
         onPointerDown={beginPointerIntent}
         onPointerOver={(event) =>
+          event.pointerType !== "touch" &&
           setHovered(true, event)
         }
         onPointerOut={(event) =>

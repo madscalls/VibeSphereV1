@@ -11,6 +11,7 @@ import * as THREE from "three";
 import { Canvas } from "@react-three/fiber";
 
 import SphereTile from "./SphereTile.jsx";
+import ResponsiveCamera from "./ResponsiveCamera.jsx";
 import CircuitEffect from "./CircuitEffect.jsx";
 import AmbientCircuit from "./AmbientCircuit.jsx";
 import AmbientFireflies from "./AmbientFireflies.jsx";
@@ -296,11 +297,14 @@ export default function SphereContent({
       }`}
     >
       <Canvas
+        dpr={[1, 1.5]}
         camera={{
           position: [0, 0, 9],
           fov: 50,
         }}
       >
+        <ResponsiveCamera />
+
         <group ref={sphereRef}>
           {/* Continuous interior circuitry */}
           <AmbientCircuit

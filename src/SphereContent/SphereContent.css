@@ -1,15 +1,25 @@
 .sphere-container {
   position: relative;
+
   width: 100%;
   height: 100svh;
+
+  min-width: 0;
+  min-height: 0;
+
   overflow: hidden;
 }
 
 .sphere-container canvas {
+  display: block;
+
   cursor: grab;
   touch-action: none;
+
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .sphere-container canvas:active {
@@ -19,4 +29,24 @@
 .sphere-container--locked canvas,
 .sphere-container--locked canvas:active {
   cursor: default !important;
+}
+
+/* Mobile and tablet */
+
+@media (max-width: 768px),
+       (max-height: 500px) and (pointer: coarse) {
+  .sphere-container {
+    flex: 1 1 0;
+
+    width: 100%;
+    height: auto;
+    min-height: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .sphere-container canvas,
+  .sphere-container canvas:active {
+    cursor: default;
+  }
 }
