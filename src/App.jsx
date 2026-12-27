@@ -15,11 +15,17 @@ function App() {
   const [selectedGenre, setSelectedGenre] =
     useState("all");
 
+  const [customColor, setCustomColor] =
+    useState(null);
+
   return (
     <main aria-label="VibeSphere">
       <Nav
         selectedGenre={selectedGenre}
         onGenreChange={setSelectedGenre}
+        customColor={customColor}
+        onColorChange={setCustomColor}
+        onColorReset={() => setCustomColor(null)}
       />
 
       <Suspense
@@ -31,6 +37,7 @@ function App() {
         }
       >
         <SphereContent
+          customColor={customColor}
           selectedGenre={selectedGenre}
         />
       </Suspense>

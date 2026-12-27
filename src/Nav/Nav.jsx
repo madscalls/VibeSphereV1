@@ -15,6 +15,7 @@ import {
 } from "../data/genreConfig.js";
 
 import "./Nav.css";
+import ColorPicker from "./ColorPicker.jsx";
 
 function Sparkles() {
   return (
@@ -34,6 +35,9 @@ function Sparkles() {
 function Nav({
   selectedGenre = "all",
   onGenreChange,
+  customColor,
+  onColorChange,
+  onColorReset,
 }) {
   const [open, setOpen] = useState(false);
 
@@ -312,9 +316,9 @@ function Nav({
             type="button"
        className={`nav-button genre-trigger${
   open ? " is-open" : ""
-}${genre ? " genre-active" : ""}`}
+}${genre || customColor ? " genre-active" : ""}`}
 style={{
-  "--genre-color": genre?.color ?? "#ffffff",
+  "--genre-color": customColor ?? genre?.color ?? "#ffffff",
 }}
             aria-label={`Choose genre. Current: ${genreLabel}`}
             aria-expanded={open}
@@ -412,6 +416,11 @@ style={{
             <Sparkles />
           </button>
         </li>
+        <ColorPicker
+          customColor={customColor}
+          onColorChange={onColorChange}
+          onReset={onColorReset}
+        />
       </ul>
     </nav>
   );

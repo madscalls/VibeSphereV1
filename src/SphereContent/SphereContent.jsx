@@ -28,6 +28,7 @@ import "./SphereContent.css";
 
 export default function SphereContent({
   selectedGenre = "all",
+  customColor = null,
 }) {
   const sphereRef = useRef(null);
   const previousPaletteIndex = useRef(1);
@@ -58,7 +59,7 @@ export default function SphereContent({
   // Genre-specific theme
   const genre = getGenre(selectedGenre);
 
-  const genreColor = genre?.color ?? null;
+  const genreColor = customColor ?? genre?.color ?? null;
 
   const activePaletteIndex =
     genreColor ? null : paletteIndex;

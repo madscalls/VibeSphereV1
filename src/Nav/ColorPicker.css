@@ -1,0 +1,269 @@
+/* ==============================
+   COLOR PICKER TRIGGER
+============================== */
+
+.color-picker {
+  position: relative;
+}
+
+.palette-icon {
+  width: 19px;
+  height: 19px;
+
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.6);
+  stroke-width: 1.5;
+
+  stroke-linecap: round;
+  stroke-linejoin: round;
+
+  transition:
+    stroke 0.3s ease,
+    filter 0.3s ease;
+}
+
+.color-picker__trigger:hover .palette-icon,
+.color-picker__trigger:focus-visible .palette-icon,
+.color-picker__trigger.is-custom .palette-icon {
+  stroke: var(--picker-color);
+
+  filter: drop-shadow(
+    0 0 6px var(--picker-color)
+  );
+}
+
+/* ==============================
+   FLOATING COLOR PANEL
+============================== */
+
+.color-picker__panel {
+  position: absolute;
+
+  top: calc(100% + 16px);
+  right: 0;
+
+  width: 224px;
+  max-width: calc(100vw - 32px);
+
+  padding: 12px;
+  z-index: 100;
+
+  background: rgba(8, 9, 11, 0.96);
+
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+
+  border: 1px solid rgba(255, 255, 255, 0.23);
+  border-radius: 5px;
+
+  box-shadow:
+    0 0 12px rgba(255, 255, 255, 0.07),
+    0 16px 40px rgba(0, 0, 0, 0.4);
+
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+
+  transform: translateY(-8px) scale(0.98);
+  transform-origin: top right;
+
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease,
+    visibility 0.25s;
+}
+
+.color-picker__panel.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+
+  transform: translateY(0) scale(1);
+}
+
+/* ==============================
+   COLOR SELECTION
+============================== */
+
+.color-picker__label {
+  display: flex;
+  flex-direction: column;
+
+  gap: 10px;
+  margin: 14px 0;
+
+  color: #a0a0a8;
+
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+
+.color-picker__spectrum {
+  width: 100%;
+  height: 64px;
+
+  padding: 3px;
+
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 4px;
+
+  cursor: pointer;
+}
+
+.color-picker__spectrum::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.color-picker__spectrum::-webkit-color-swatch {
+  border: none;
+  border-radius: 2px;
+}
+
+.color-picker__spectrum::-moz-color-swatch {
+  border: none;
+  border-radius: 2px;
+}
+
+/* ==============================
+   HEX INPUT
+============================== */
+
+.color-picker__value {
+  display: flex;
+  align-items: center;
+
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.color-picker__preview {
+  width: 28px;
+  height: 28px;
+
+  flex-shrink: 0;
+
+  border-radius: 3px;
+  background: var(--picker-color);
+
+  box-shadow:
+    0 0 10px var(--picker-color);
+}
+
+.color-picker__hex {
+  width: 100%;
+  min-width: 0;
+
+  padding: 8px 10px;
+
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+
+  color: #eeeeee;
+
+  font-family: inherit;
+  font-size: 13px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.color-picker__hex:focus {
+  outline: none;
+
+  border-color: var(--picker-color);
+}
+
+/* ==============================
+   PRESET COLORS
+============================== */
+
+.color-picker__presets {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 8px;
+  padding: 8px 0 18px;
+}
+
+.color-picker__swatch {
+  width: 19px;
+  height: 19px;
+
+  flex-shrink: 0;
+
+  padding: 0;
+
+  border: 1px solid transparent;
+  border-radius: 50%;
+
+  background: var(--swatch);
+
+  cursor: pointer;
+
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.color-picker__swatch:hover,
+.color-picker__swatch:focus-visible,
+.color-picker__swatch[aria-pressed="true"] {
+  transform: scale(1.15);
+
+  box-shadow:
+    0 0 9px var(--swatch);
+
+  border-color: #ffffff;
+}
+
+/* ==============================
+   RESET BUTTON
+============================== */
+
+.color-picker__reset {
+  width: 100%;
+
+  padding: 12px 4px;
+
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 3px;
+
+  color: #a0a0a8;
+
+  font-family: inherit;
+  font-size: 10px;
+  letter-spacing: 1px;
+
+  cursor: pointer;
+
+  transition:
+    color 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.color-picker__reset:hover,
+.color-picker__reset:focus-visible {
+  color: #ffffff;
+  border-color: #ffffff;
+}
+
+@media (max-width: 480px) {
+  .color-picker__panel {
+    width: 200px;
+    max-height: 65svh;
+
+    overflow-y: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .color-picker__panel,
+  .color-picker__swatch,
+  .color-picker__reset,
+  .palette-icon {
+    transition: none;
+  }
+}
