@@ -45,23 +45,23 @@ function createRoundedTileGeometry(width, height, radius) {
 
 // Shared tile geometry
 const TILE_GEOMETRY = createRoundedTileGeometry(
-  0.42,
-  0.42,
-  0.035
+  0.65,
+  0.65,
+  0.055
 );
 
 // Shared border geometry
 const TILE_BORDER_GEOMETRY =
   new THREE.BufferGeometry().setFromPoints([
-    new THREE.Vector3(-0.175, -0.21, 0.002),
-    new THREE.Vector3(0.175, -0.21, 0.002),
-    new THREE.Vector3(0.21, -0.175, 0.002),
-    new THREE.Vector3(0.21, 0.175, 0.002),
-    new THREE.Vector3(0.175, 0.21, 0.002),
-    new THREE.Vector3(-0.175, 0.21, 0.002),
-    new THREE.Vector3(-0.21, 0.175, 0.002),
-    new THREE.Vector3(-0.21, -0.175, 0.002),
-    new THREE.Vector3(-0.175, -0.21, 0.002),
+    new THREE.Vector3(-0.208, -0.25, 0.002),
+    new THREE.Vector3(0.208, -0.25, 0.002),
+    new THREE.Vector3(0.25, -0.208, 0.002),
+    new THREE.Vector3(0.25, 0.208, 0.002),
+    new THREE.Vector3(0.208, 0.25, 0.002),
+    new THREE.Vector3(-0.208, 0.25, 0.002),
+    new THREE.Vector3(-0.25, 0.208, 0.002),
+    new THREE.Vector3(-0.25, -0.208, 0.002),
+    new THREE.Vector3(-0.208, -0.25, 0.002),
   ]);
 
 export default function SphereTile({
@@ -257,10 +257,10 @@ isActiveTile = false,
       gl.domElement.getBoundingClientRect();
 
     const points = [
-      [-0.21, -0.21],
-      [-0.21, 0.21],
-      [0.21, -0.21],
-      [0.21, 0.21],
+      [-0.25, -0.25],
+      [-0.25, 0.25],
+      [0.25, -0.25],
+      [0.25, 0.25],
     ].map(([x, y]) => {
       const projected = new THREE.Vector3(x, y, 0)
         .applyMatrix4(tile.matrixWorld)

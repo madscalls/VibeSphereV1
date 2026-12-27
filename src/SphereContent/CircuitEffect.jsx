@@ -19,7 +19,7 @@ const {
 } = CIRCUIT_CONFIG;
 
 // Geometry settings
-const TILE_EDGE = 0.21;
+const TILE_EDGE = 0.325;
 const CIRCUIT_DEPTH = -0.025;
 
 // Electrical glow layers

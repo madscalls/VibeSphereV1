@@ -20,7 +20,7 @@ import { generateSpherePositions } from "../SpherePhysics/sphereLayout.js";
 
 import VideoOverlay from "../Youtube/VideoOverlay.jsx";
 
-import { mockVideos } from "../data/mockVideos.js";
+import { videoCatalog } from "../data/videoCatalog.js";
 import { getGenre } from "../data/genreConfig.js";
 import { CIRCUIT_CONFIG } from "./circuitConfig.js";
 
@@ -175,14 +175,28 @@ export default function SphereContent({
   ]);
 
   // Generate sphere tile positions
+  const [allVideos] = useState(() => {
+    const shuffled = [...videoCatalog];
+
+    // Fisher-Yates shuffle
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+
+      [shuffled[i], shuffled[j]] =
+        [shuffled[j], shuffled[i]];
+    }
+
+    return shuffled.slice(0, 100);
+  });
+
   const filteredVideos = useMemo(
     () =>
       selectedGenre === "all"
-        ? mockVideos
-        : mockVideos.filter(
+        ? allVideos
+        : videoCatalog.filter(
             (video) => video.genre === selectedGenre
           ),
-    [selectedGenre]
+    [selectedGenre, allVideos]
   );
 
   const positions = useMemo(() => {
