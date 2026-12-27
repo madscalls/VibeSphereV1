@@ -33,11 +33,21 @@ export default function SphereContent({
   const previousPaletteIndex = useRef(1);
 
   // Interaction state
-  const [hoverTarget, setHoverTarget] =
+  const [hoverState, setHoverTarget] =
     useState(null);
 
-  const [selection, setSelection] =
+  const hoverTarget =
+    hoverState?.genreId === selectedGenre
+      ? hoverState
+      : null;
+
+  const [selectionState, setSelection] =
     useState(null);
+
+  const selection =
+    selectionState?.genreId === selectedGenre
+      ? selectionState
+      : null;
 
   const [paletteIndex, setPaletteIndex] =
     useState(1);
@@ -164,10 +174,24 @@ export default function SphereContent({
   ]);
 
   // Generate sphere tile positions
-  const positions = useMemo(
-    () => generateSpherePositions(100, 3),
-    []
+  const filteredVideos = useMemo(
+    () =>
+      selectedGenre === "all"
+        ? mockVideos
+        : mockVideos.filter(
+            (video) => video.genre === selectedGenre
+          ),
+    [selectedGenre]
   );
+
+  const positions = useMemo(() => {
+    const slots = generateSpherePositions(100, 3);
+
+    return filteredVideos.map(
+      (_, index) =>
+        slots[Math.floor(index * 100 / filteredVideos.length)]
+    );
+  }, [filteredVideos]);
 
   // Clear the hovered tile
   const handleTileHoverEnd = useCallback(
@@ -187,6 +211,7 @@ export default function SphereContent({
       // Selected genre: preserve its dedicated color
       if (genreColor) {
         setHoverTarget({
+          genreId: selectedGenre,
           index,
           position,
           color: genreColor,
@@ -215,6 +240,7 @@ export default function SphereContent({
       setPaletteIndex(colorIndex);
 
       setHoverTarget({
+        genreId: selectedGenre,
         index,
         position,
         color:
@@ -222,7 +248,7 @@ export default function SphereContent({
         colorIndex,
       });
     },
-    [genreColor]
+    [genreColor, selectedGenre]
   );
 
   // Open selected video
@@ -231,12 +257,13 @@ export default function SphereContent({
       setHoverTarget(null);
 
       setSelection({
+        genreId: selectedGenre,
         index,
         originRect,
-        video: mockVideos[index],
+        video: filteredVideos[index],
       });
     },
-    []
+    [filteredVideos, selectedGenre]
   );
 
   // Close selected video
@@ -269,7 +296,8 @@ export default function SphereContent({
           {/* Sphere tiles */}
           {positions.map((position, index) => (
             <SphereTile
-              key={index}
+              key={`${selectedGenre}-${filteredVideos[index].id}`}
+              video={filteredVideos[index]}
               index={index}
               position={position}
               onHover={handleTileHover}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import gsap from "gsap";
+import { getGenre } from "../data/genreConfig.js";
 
 import "./Youtube.css";
 
@@ -22,8 +23,13 @@ export default function VideoOverlay({ selection, onClosed }) {
       "(prefers-reduced-motion: reduce)"
     ).matches;
     const travelDuration = reducedMotion ? 0.01 : 0.72;
-    const targetWidth = Math.min(window.innerWidth * 0.88, 960);
-    const targetHeight = targetWidth * (9 / 16);
+    const targetWidth = Math.min(
+      window.innerWidth * 0.88,
+      960,
+      Math.max(120, (window.innerHeight - 180) * 16 / 9)
+    );
+
+    const targetHeight = targetWidth * (9 / 16) + 120;
 
     gsap.set(previewRef.current, {
       left: selection.originRect.left,
@@ -120,14 +126,32 @@ export default function VideoOverlay({ selection, onClosed }) {
             &times;
           </button>
 
-          <div className="video-preview__placeholder" aria-hidden="true">
-            <span>PREVIEW</span>
+          <div className="video-preview__player">
+            <iframe
+              src={`https://www.youtube-nocookie.com/embed/${selection.video.youtubeId}?playsinline=1`}
+              title={selection.video.title}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allowFullScreen
+            />
           </div>
 
           <div className="video-preview__copy">
-            <p>{selection.video.genre}</p>
+            <p>
+              {getGenre(selection.video.genre)?.label ??
+                selection.video.genre}
+            </p>
             <h2 id="video-preview-title">{selection.video.title}</h2>
             <span>{selection.video.artist}</span>
+
+            <a
+              className="video-preview__external"
+              href={selection.video.watchUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Watch on YouTube ↗
+            </a>
           </div>
         </div>
       </article>

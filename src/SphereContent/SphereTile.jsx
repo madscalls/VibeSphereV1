@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useThree, useFrame } from "@react-three/fiber";
 import gsap from "gsap";
 import * as THREE from "three";
+import VideoTileMaterial from "./VideoTileMaterial.jsx";
 
 const ORIGIN = new THREE.Vector3();
 const CLICK_DISTANCE = 7;
@@ -25,7 +26,21 @@ function createRoundedTileGeometry(width, height, radius) {
   shape.lineTo(left, bottom + radius);
   shape.quadraticCurveTo(left, bottom, left + radius, bottom);
 
-  return new THREE.ShapeGeometry(shape, 6);
+  const geometry = new THREE.ShapeGeometry(shape, 6);
+  const positions = geometry.attributes.position;
+  const uv = geometry.attributes.uv;
+
+  for (let i = 0; i < positions.count; i++) {
+    uv.setXY(
+      i,
+      positions.getX(i) / width + 0.5,
+      positions.getY(i) / height + 0.5
+    );
+  }
+
+  uv.needsUpdate = true;
+
+  return geometry;
 }
 
 // Shared tile geometry
@@ -50,6 +65,7 @@ const TILE_BORDER_GEOMETRY =
   ]);
 
 export default function SphereTile({
+  video,
   index,
   position,
   onHover,
@@ -466,9 +482,8 @@ isActiveTile = false,
         visible={!hidden}
         raycast={() => null}
       >
-        <meshBasicMaterial
-          color="#a8d8ff"
-          side={THREE.FrontSide}
+        <VideoTileMaterial
+          thumbnail={video?.thumbnail}
         />
       </mesh>
 
