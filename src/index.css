@@ -198,3 +198,34 @@ canvas {
   }
 }
 
+/* Fullscreen desktop layout */
+
+@media (min-width: 769px) and (pointer: fine) {
+  html,
+  body,
+  #root {
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  main {
+    height: 100vh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  main .sphere-container {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+  }
+
+  main .vibe-nav,
+  main footer {
+    flex-shrink: 0;
+  }
+
+  main footer {
+    margin-top: 0;
+  }
+}
